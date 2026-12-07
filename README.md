@@ -21,7 +21,7 @@ Experimental v0.1.0, tested with Hermes Agent v0.23.6 on Linux. No task-success 
 
 ## Harness presets
 
-The model name selects a preset for the main agent and independently for each `delegate_task` child. A **tool allow-list** narrows tools the caller already has; it cannot grant a missing permission. Leave Hermes tool search enabled: on requests that already offer tools through the search bridge, Freehand restores only allow-listed tools the host actually deferred. A tool-free request stays tool-free; a deliberately omitted eager tool is not restored.
+The model name selects a preset for the main agent and independently for each `delegate_task` child. A **tool allow-list** narrows tools the caller already has; it cannot grant a missing permission. Leave Hermes tool search enabled: on requests that already offer tools through the search bridge, Freehand restores only allow-listed tools the host actually deferred. A tool-free request stays tool-free; a deliberately omitted eager tool is not restored. If the preset excludes every tool in an explicit host choice, Freehand logs a warning and disables tool calls for that request rather than letting the model pick a different tool.
 
 | Preset | Prompt | Tools exposed | `execute` mode | Meter | Context | Advisor |
 |---|---|---|---|---|---|---|
