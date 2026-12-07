@@ -73,27 +73,36 @@ def _wire_defs(defs: list[dict], mode: str, oauth: bool, occupied: set[str]) -> 
 _PLUGIN_TOOLS = frozenset(('execute', 'consult_advisor'))
 
 
+# Distinguish an unsatisfiable selector from an absent (or null) tool_choice.
+_CHOICE_CONFLICT = object()
+
+
 def _choice(choice: Any, kept: list[dict], mode: str) -> Any:
-    names = {_name(tool, mode) for tool in kept}
     if isinstance(choice, str):
-        return choice if choice in ('auto', 'required', 'none', 'any') or choice in names else None
+        if choice in ('auto', 'none') or (kept and choice in ('required', 'any')):
+            return choice
+        return choice if any(_name(t, mode) == choice for t in kept) else _CHOICE_CONFLICT
     if not isinstance(choice, dict):
         return choice
     kind = choice.get('type')
     if kind == 'allowed_tools':
         group = choice.get('allowed_tools', choice)
         if not isinstance(group, dict) or not isinstance(group.get('tools'), list):
-            return None
-        allowed = [t for t in group['tools'] if isinstance(t, dict) and _choice(t, kept, mode) is not None]
+            return _CHOICE_CONFLICT
+        allowed = [t for t in group['tools'] if isinstance(t, dict)
+                   and _choice(t, kept, mode) is not _CHOICE_CONFLICT]
         if not allowed:
-            return None
+            return _CHOICE_CONFLICT
         group = {**group, 'tools': allowed}
         return {**choice, 'allowed_tools': group} if 'allowed_tools' in choice else group
     if name := _name(choice, mode):
-        return choice if name in names else None
-    if kind in ('auto', 'any', 'none', 'required') or any(t.get('type') == kind for t in kept):
+        return choice if any(_name(t, mode) == name and (mode == 'anthropic_messages'
+                             or t.get('type') == kind) for t in kept) else _CHOICE_CONFLICT
+    if kind in ('auto', 'none') or (kept and kind in ('any', 'required')):
         return choice
-    return None
+    if kind and kind not in ('function', 'tool') and any(t.get('type') == kind for t in kept):
+        return choice
+    return _CHOICE_CONFLICT
 
 
 def _has_anthropic_tool_history(request: dict, mode: str) -> bool:
@@ -139,6 +148,20 @@ def _tools(out: dict, mode: str, caller: Any, oauth: bool, state: '_WireState') 
                 kept.append(tool)
                 wire_names.add(wire_name)
                 visible.append(definition['function']['name'])
+    choice = _choice(out.get('tool_choice'), kept, mode)
+    if choice is _CHOICE_CONFLICT:
+        # Request middleware cannot reject a turn. Never drop a disjoint choice
+        # while leaving callable tools (including provider-executed tools).
+        log.warning('Host tool_choice conflicts with the Freehand harness for session %r; '
+                     'disabling tool calls for this request.', caller.session_id)
+        out.pop('parallel_tool_calls', None)
+        if _has_anthropic_tool_history(out, mode):
+            # Keep declarations for replay, but prohibit any new call.
+            out['tool_choice'] = {'type': 'none'}
+        else:
+            out.pop('tools', None)
+            out.pop('tool_choice', None)
+        return []
     if kept:
         if kept[-1] is not tail and isinstance(tail, dict) and 'cache_control' in tail:
             if tail_index is not None:
@@ -146,7 +169,6 @@ def _tools(out: dict, mode: str, caller: Any, oauth: bool, state: '_WireState') 
             kept[-1] = {**kept[-1], 'cache_control': tail['cache_control']}
         out['tools'] = kept
         if 'tool_choice' in out:
-            choice = _choice(out['tool_choice'], kept, mode)
             if choice is None:
                 out.pop('tool_choice')
             else:

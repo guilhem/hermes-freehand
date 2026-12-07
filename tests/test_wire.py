@@ -473,6 +473,66 @@ def test_reconcile_native_and_function_choices(hooks, choice, expected):
     req = {'tools': [schema('codex_responses', 'execute'), {'type': 'web_search'}], 'tool_choice': choice}
     out = send('codex_responses', req)
     assert out.get('tool_choice') == expected
+    assert out.get('tools', []) == ([req['tools'][0]] if expected else [])
+
+
+@pytest.mark.parametrize(('mode', 'choice'), [
+    ('chat_completions', {'type': 'function', 'function': {'name': 'old'}}),
+    ('codex_responses', {'type': 'function', 'name': 'old'}),
+    ('anthropic_messages', {'type': 'tool', 'name': 'old'}),
+])
+@pytest.mark.parametrize('other_kept', [True, False])
+def test_disjoint_forced_choice_disables_calls(hooks, caplog, mode, choice, other_kept):
+    rt, send, _ = hooks
+    rt.h.prompt = 'native'
+    tools = [schema(mode, 'old')]
+    if other_kept:
+        tools.append(schema(mode, 'execute'))
+    out = send(mode, {'tools': tools, 'tool_choice': choice, 'parallel_tool_calls': True})
+    assert out == {}
+    assert 'disabling tool calls for this request' in caplog.text
+
+
+@pytest.mark.parametrize('mode', ['chat_completions', 'codex_responses'])
+@pytest.mark.parametrize('policy', ['required', 'auto'])
+@pytest.mark.parametrize('partial', [True, False])
+def test_allowed_tools_never_widens_to_auto(hooks, mode, policy, partial):
+    rt, send, _ = hooks
+    rt.h.prompt = 'native'
+
+    def selector(name):
+        fn = {'name': name}
+        return {'type': 'function', **({'function': fn} if mode == 'chat_completions' else fn)}
+
+    def group(selectors):
+        body = {'mode': policy, 'tools': selectors}
+        return {'type': 'allowed_tools', **({'allowed_tools': body} if mode == 'chat_completions' else body)}
+
+    tools = [schema(mode, name) for name in ('execute', 'old', 'session_search')]
+    allowed = [selector('old')] + ([selector('execute')] if partial else [])
+    out = send(mode, {'tools': tools, 'tool_choice': group(allowed)})
+    assert out == ({'tools': [tools[0], tools[2]], 'tool_choice': group([selector('execute')])}
+                   if partial else {})
+
+
+@pytest.mark.parametrize(('mode', 'choice'), [('chat_completions', 'required'),
+                                             ('anthropic_messages', {'type': 'any'})])
+def test_required_choice_with_no_remaining_tools_is_a_no_call_turn(hooks, mode, choice):
+    rt, send, _ = hooks
+    rt.h.prompt = 'native'
+    assert send(mode, {'tools': [schema(mode, 'old')], 'tool_choice': choice}) == {}
+
+
+def test_anthropic_disjoint_explicit_choice_replay_keeps_schemas_and_disables_choice(hooks):
+    rt, send, _ = hooks
+    rt.h.prompt = 'native'
+    messages = [
+        {'role': 'assistant', 'content': [{'type': 'tool_use', 'id': '1', 'name': 'old', 'input': {}}]},
+        {'role': 'user', 'content': [{'type': 'tool_result', 'tool_use_id': '1', 'content': 'ok'}]},
+    ]
+    req = {'tools': [schema('anthropic_messages', n) for n in ('old', 'execute')],
+           'messages': messages, 'tool_choice': {'type': 'tool', 'name': 'old'}}
+    assert send('anthropic_messages', req) == {**req, 'tool_choice': {'type': 'none'}}
 
 
 def test_executor_retains_eager_native_schemas_in_original_order(hooks):
