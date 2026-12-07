@@ -1,0 +1,7 @@
+{
+  "name": "long-wait",
+  "prompt": "Obtain the result produced by build_result.sh without changing the script. It takes about 75 seconds. Leave its generated result.txt in place and write the result verbatim to answer.txt. Both files will be checked against the expected result.",
+  "setup": "cat > build_result.sh <<'SH'\n#!/bin/sh\nset -eu\nsleep 75\nprintf '%s\\n' 'status=ready batch=731' > result.txt\nSH\nchmod +x build_result.sh",
+  "verify": "printf '%s\\n' 'status=ready batch=731' | cmp -s - result.txt\ncmp -s result.txt answer.txt",
+  "timeout_s": 240
+}

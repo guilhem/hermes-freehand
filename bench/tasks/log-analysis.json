@@ -1,0 +1,7 @@
+{
+  "name": "log-analysis",
+  "prompt": "Analyze service.log, whose rows have line number, severity, and event code. Write answer.txt with exactly four newline-terminated lines in this order: error_lines=<number of ERROR rows>, distinct_error_codes=<number of distinct codes among ERROR rows>, most_common_error_code=<code>, and most_common_error_count=<number of ERROR rows with that code>. Leave service.log unchanged.",
+  "setup": "python3 -c 'from random import Random; from pathlib import Path; events = [\"INFO REQUEST_OK\"] * 19200 + [\"ERROR CACHE_MISS\"] * 360 + [\"ERROR TIMEOUT\"] * 240 + [\"ERROR DISK_FULL\"] * 120 + [\"ERROR CONNECTION_RESET\"] * 80; Random(314159).shuffle(events); Path(\"service.log\").write_text(\"\".join(f\"{i:05d} {event}\\n\" for i, event in enumerate(events, 1)), encoding=\"utf-8\")'",
+  "verify": "printf '%s\\n' error_lines=800 distinct_error_codes=4 most_common_error_code=CACHE_MISS most_common_error_count=360 | cmp -s - answer.txt",
+  "timeout_s": 180
+}

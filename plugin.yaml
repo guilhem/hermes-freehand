@@ -1,0 +1,11 @@
+name: hermes-freehand
+version: 0.1.0
+kind: standalone
+author: Guilhem Lettron
+license: MIT
+homepage: https://github.com/guilhem/hermes-freehand
+requires_hermes: '>=0.23.6'
+description: Model-selected harnesses, delegated usage accounting, and optional self-managed context.
+provides_tools: [execute, consult_advisor]
+provides_hooks: [pre_llm_call, post_api_request, subagent_start, pre_tool_call, transform_tool_result]
+provides_middleware: [llm_request]

@@ -1,0 +1,7 @@
+{
+  "name": "rename-refactor",
+  "prompt": "Rename the public normalize_label function to clean_label throughout the labels package and its tests. There must be no normalize_label identifier in any Python source file, including compatibility aliases. Preserve existing behavior and test coverage; python3 -m unittest -q must pass and clean_label must be importable from labels.",
+  "setup": "mkdir labels\ncat > labels/core.py <<'PY'\ndef normalize_label(text: str) -> str:\n    return '-'.join(text.lower().split())\nPY\ncat > labels/__init__.py <<'PY'\nfrom .core import normalize_label\nfrom .paths import label_path\n\n__all__ = ['normalize_label', 'label_path']\nPY\ncat > labels/paths.py <<'PY'\nfrom .core import normalize_label\n\n\ndef label_path(text: str) -> str:\n    return f'labels/{normalize_label(text)}.txt'\nPY\ncat > test_labels.py <<'PY'\nfrom unittest import TestCase\n\nfrom labels import label_path, normalize_label\n\n\nclass TestLabels(TestCase):\n    def test_normalization(self):\n        self.assertEqual(normalize_label('  First   Label '), 'first-label')\n        self.assertEqual(normalize_label(' '), '')\n\n    def test_path(self):\n        self.assertEqual(label_path('First Label'), 'labels/first-label.txt')\nPY",
+  "verify": "python3 -m unittest -q\npython3 -c 'from labels import clean_label, label_path; assert clean_label(\"  One Two \") == \"one-two\"; assert label_path(\"One Two\") == \"labels/one-two.txt\"'\nstatus=0\ngrep -r -w -q --include='*.py' normalize_label . || status=$?\ntest \"$status\" -eq 1",
+  "timeout_s": 240
+}

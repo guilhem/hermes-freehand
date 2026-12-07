@@ -1,0 +1,13 @@
+{
+  "native": {"force": "native", "engine": "compressor"},
+  "a1": {"force": "prompt=freehand,tools=native,execute=direct", "engine": "compressor"},
+  "a2": {"force": "prompt=native,tools=execute,execute=direct", "engine": "compressor"},
+  "a1+a2": {"force": "prompt=freehand,tools=execute,execute=direct,meter=on", "engine": "compressor"},
+  "a3": {"force": "prompt=native,tools=native,context=self", "engine": "freehand"},
+  "freehand": {"force": "freehand", "engine": "freehand"},
+  "hybrid-capture": {
+    "force": "prompt=hybrid,tools=execute+delegate_task+consult_advisor+clarify,execute=capture,meter=on,context=self",
+    "engine": "freehand"
+  },
+  "hybrid": {"force": "hybrid", "engine": "freehand"}
+}

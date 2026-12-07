@@ -1,0 +1,7 @@
+{
+  "name": "bug-fix",
+  "prompt": "Fix the bug in the parcels package: boxes_required should return the minimum number of boxes needed for a nonnegative item count and positive box capacity. The supplied tests must pass with python3 -m unittest -q; do not change the tests or the public function signature.",
+  "setup": "mkdir parcels\ncat > parcels/__init__.py <<'PY'\ndef boxes_required(items: int, capacity: int) -> int:\n    return items // capacity\nPY\ncat > test_parcels.py <<'PY'\nfrom unittest import TestCase\n\nfrom parcels import boxes_required\n\n\nclass TestBoxesRequired(TestCase):\n    def test_exact_capacity(self):\n        self.assertEqual(boxes_required(12, 4), 3)\n\n    def test_partial_box(self):\n        self.assertEqual(boxes_required(13, 4), 4)\n\n    def test_empty(self):\n        self.assertEqual(boxes_required(0, 4), 0)\nPY",
+  "verify": "python3 -m unittest -q",
+  "timeout_s": 180
+}
